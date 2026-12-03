@@ -474,6 +474,8 @@ class TrackerInterceptor(QWebEngineUrlRequestInterceptor):
             return False
         if h in ("localhost", "ip6-localhost", "ip6-loopback") or h.endswith(".local"):
             return True
+        if h.isdigit() or h.startswith("0x") or any(part.startswith("0x") for part in h.split(".")):
+            return True
         try:
             ip = ipaddress.ip_address(h)
             return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified

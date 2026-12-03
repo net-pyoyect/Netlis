@@ -794,9 +794,17 @@ class SecureWebPage(QWebEnginePage):
         )
 
     def createWindow(self, win_type: QWebEnginePage.WebWindowType) -> QWebEnginePage | None:
-        """Permite clics medios y popups OAuth (ej. Continuar con Google) en pestaña nueva del mismo perfil."""
+        """Permite clics medios y popups OAuth (ej. Continuar con Google) con protección anti-flood."""
         if self.browser_win is None:
             return None
+        if win_type == QWebEnginePage.WebWindowType.WebDialog:
+            now = time.monotonic()
+            recent = [t for t in self.browser_win._popup_timestamps if now - t < 4.0]
+            if len(recent) >= 2:
+                self.browser_win.interceptor._mark_blocked(self.url().host(), "Popup flood bloqueado")
+                return None
+            recent.append(now)
+            self.browser_win._popup_timestamps = recent
         switch_to = win_type != QWebEnginePage.WebWindowType.WebBrowserBackgroundTab
         in_google_vault = (
             self.browser_win._google_vault_profile is not None
@@ -930,6 +938,7 @@ class BrowserWindow(QMainWindow):
         self._tab_profiles: dict[QWebEngineView, QWebEngineProfile] = {}
         self._google_vault_profile: QWebEngineProfile | None = None
         self._session_media_permissions: dict[tuple[str, int], bool] = {}
+        self._popup_timestamps: list[float] = []
         self.pass_vault = LocalPasswordVault(self.data_dir / "passwords_vault.enc")
         self.blocked_downloads = 0
         self.downloads_records: list[dict] = []
@@ -2033,7 +2042,10 @@ class BrowserWindow(QMainWindow):
             self._load_newtab_html(view)
 
     def _on_download_requested(self, download) -> None:
-        fname = download.downloadFileName()
+        raw_fname = download.downloadFileName() or "descarga"
+        fname = Path(raw_fname).name or "descarga"
+        if fname != raw_fname and hasattr(download, "setDownloadFileName"):
+            download.setDownloadFileName(fname)
         src_url = download.url().toString() if hasattr(download, "url") else ""
         mime_type = download.mimeType() if hasattr(download, "mimeType") else ""
         rec = {
