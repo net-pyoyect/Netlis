@@ -794,16 +794,8 @@ class SecureWebPage(QWebEnginePage):
         )
 
     def createWindow(self, win_type: QWebEnginePage.WebWindowType) -> QWebEnginePage | None:
-        """Permite clics medios / enlaces en pestaña nueva del usuario mientras bloquea ventanas emergentes."""
+        """Permite clics medios y popups OAuth (ej. Continuar con Google) en pestaña nueva del mismo perfil."""
         if self.browser_win is None:
-            return None
-        cur_host = self.url().host().lower()
-        allow_dialog = (
-            cur_host == "zoom.us"
-            or cur_host.endswith(".zoom.us")
-            or cur_host == "accounts.google.com"
-        )
-        if win_type == QWebEnginePage.WebWindowType.WebDialog and not allow_dialog:
             return None
         switch_to = win_type != QWebEnginePage.WebWindowType.WebBrowserBackgroundTab
         in_google_vault = (
@@ -1358,7 +1350,7 @@ class BrowserWindow(QMainWindow):
         web_settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, False)
         web_settings.setAttribute(QWebEngineSettings.WebAttribute.AllowRunningInsecureContent, False)
         is_google_vault = prof is self._google_vault_profile
-        web_settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, is_google_vault)
+        web_settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, True)
         web_settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanAccessClipboard, True)
         web_settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanPaste, False)
         web_settings.setAttribute(QWebEngineSettings.WebAttribute.AllowGeolocationOnInsecureOrigins, False)
@@ -2184,6 +2176,7 @@ class BrowserWindow(QMainWindow):
         page = SecureWebPage(active_profile, view, browser_win=self)
         page.setBackgroundColor(QColor("#1b1526" if self.incognito else "#131215"))
         page.fullScreenRequested.connect(self._on_html5_fullscreen_requested)
+        page.windowCloseRequested.connect(lambda v=view: self._close_view_tab(v))
         view.setPage(page)
         view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         view.customContextMenuRequested.connect(lambda p, v=view: self._show_web_context_menu(p, v))
@@ -2305,6 +2298,11 @@ class BrowserWindow(QMainWindow):
                         prof.clearHttpCache()
             gc.collect()
         return suspended
+
+    def _close_view_tab(self, view: QWebEngineView) -> None:
+        idx = self.stack.indexOf(view)
+        if idx != -1 and self.stack.count() > 1:
+            self.close_tab(idx)
 
     def _on_tab_moved(self, from_idx: int, to_idx: int) -> None:
         w = self.stack.widget(from_idx)

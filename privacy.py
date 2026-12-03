@@ -569,6 +569,11 @@ class TrackerInterceptor(QWebEngineUrlRequestInterceptor):
         if self.settings.anti_fingerprinting:
             info.setHttpHeader(b"DNT", b"1")
             info.setHttpHeader(b"Sec-GPC", b"1")
+            if host == "accounts.google.com":
+                info.setHttpHeader(
+                    b"User-Agent",
+                    b"Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+                )
             if first_party and host and first_party != host:
                 # Política strict-origin-when-cross-origin: envía solo el origen sin ruta (evita 403 en APIs como YouTube)
                 fp_scheme = info.firstPartyUrl().scheme() or "https"

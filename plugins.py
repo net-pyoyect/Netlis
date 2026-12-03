@@ -204,6 +204,16 @@ BUILTIN_PLUGINS: tuple[PluginDefinition, ...] = (
         (() => {
             if (window.__netlisAntiSpyActive) return;
             window.__netlisAntiSpyActive = true;
+            if (location.hostname === 'accounts.google.com') {
+                try {
+                    Object.defineProperty(navigator, 'userAgent', {
+                        get: () => 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0'
+                    });
+                    Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+                    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+                } catch (e) {}
+                return;
+            }
             try {
                 // 1. Ocultar país/ciudad por Zona Horaria (forzar UTC exacto, offset 0)
                 Date.prototype.getTimezoneOffset = function() { return 0; };
