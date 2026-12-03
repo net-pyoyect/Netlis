@@ -580,28 +580,14 @@ def auto_refresh_threats_async(data_dir: Path | None = None) -> None:
         pass
 
     def _background_maintenance() -> None:
-        svc_path, tmr_path = systemd_timer_paths()
-        if not (svc_path.is_file() and tmr_path.is_file()):
-            install_systemd_timer()
+        # Solo verificación local (cero conexiones automáticas salientes sin acción explícita del usuario)
         verify_tor_binaries(target_dir)
-        time.sleep(2.5)
-        needs_threats = not out_file.exists() or (
-            time.time() - out_file.stat().st_mtime > THREAT_REFRESH_INTERVAL_S
-        )
-        if needs_threats:
-            update_threat_feed(target_dir)
-        elif not get_update_status(target_dir).get("threat_sha256"):
+        if out_file.exists() and not get_update_status(target_dir).get("threat_sha256"):
             _save_update_status(
                 target_dir,
                 threat_sha256=sha256_file(out_file),
                 threat_count=len(security_shield.DYNAMIC_THREAT_DOMAINS),
             )
-        needs_ublock = not ublock_file.exists() or (
-            time.time() - ublock_file.stat().st_mtime > THREAT_REFRESH_INTERVAL_S
-        )
-        if needs_ublock:
-            update_ublock_lists(target_dir)
-        auto_update_engine_if_due(target_dir)
 
     threading.Thread(target=_background_maintenance, daemon=True).start()
 
